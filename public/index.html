@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Service Graph Explorer</title>
+
+  <!-- Pinned version + integrity hash: the browser refuses the file if the CDN copy was changed. -->
+  <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.35.0/dist/cytoscape.min.js"
+          integrity="sha384-kp3V5E6ICGTVK17un/PMnK9szzrW0dQW+dEyUb3B7dKhimb1EVzqm1wZ/Ulo7BJf"
+          crossorigin="anonymous"></script>
+
+  <style>
+    /* Colors used everywhere, in one place */
+    :root {
+      --bg: #f6f7f9;
+      --panel: #ffffff;
+      --border: #e3e6eb;
+      --text: #1f2430;
+      --muted: #6b7280;
+      --accent: #4f46e5;
+      --accent-soft: #eef0ff;
+      --service: #5b7fd6;
+      --sink: #8e5bd6;
+      --vulnerable: #d64545;
+      --public: #2e9e5b;
+      --route: #f0a020;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; height: 100vh; display: flex; flex-direction: column;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 14px;
+      color: var(--text); background: var(--bg);
+    }
+
+    /* Top bar */
+    header {
+      display: flex; align-items: center; gap: 16px;
+      padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--border);
+    }
+    header h1 { margin: 0; font-size: 17px; font-weight: 600; }
+    header .subtitle { color: var(--muted); }
+    .stats { margin-left: auto; display: flex; gap: 8px; }
+    .stat { padding: 4px 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); color: var(--muted); }
+    .stat b { color: var(--text); }
+
+    main { flex: 1; display: flex; min-height: 0; }
+
+    /* Left panel */
+    aside {
+      width: 360px; display: flex; flex-direction: column; gap: 12px;
+      padding: 16px; overflow-y: auto; background: var(--bg);
+    }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .card h2 { margin: 0 0 10px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+
+    /* Filter toggles */
+    .filter {
+      display: flex; align-items: center; gap: 10px; padding: 8px 10px; margin-bottom: 6px;
+      border: 1px solid var(--border); border-radius: 8px; cursor: pointer; user-select: none;
+    }
+    .filter:hover { border-color: var(--accent); }
+    .filter:has(input:checked) { background: var(--accent-soft); border-color: var(--accent); }
+    .filter input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
+    .filter .name { font-weight: 600; }
+    .filter .desc { color: var(--muted); font-size: 12px; }
+    .filters-note { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+    #error { color: var(--vulnerable); margin: 8px 0 0; }
+    #error:empty { display: none; }
+
+    /* Node details */
+    #details:empty { display: none; }
+    #details dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; }
+    #details dt { color: var(--muted); }
+    #details dd { margin: 0; word-break: break-word; }
+    .vuln { margin-top: 8px; padding: 8px; border-left: 3px solid var(--vulnerable); background: #fdf2f2; border-radius: 4px; font-size: 12px; }
+    .vuln .severity { font-weight: 600; text-transform: uppercase; color: var(--vulnerable); }
+
+    /* Route list */
+    .routes-card { flex: 1; display: flex; flex-direction: column; min-height: 200px; }
+    .hint { color: var(--muted); font-size: 12px; margin: -4px 0 10px; }
+    #routes { list-style: none; margin: 0; padding: 0; overflow-y: auto; }
+    #routes li {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+      padding: 8px; border-radius: 8px; cursor: pointer; border: 1px solid transparent;
+    }
+    #routes li:hover { background: var(--bg); }
+    #routes li.selected { background: var(--accent-soft); border-color: var(--accent); }
+    .pill { padding: 2px 8px; border-radius: 999px; font-size: 12px; color: #fff; background: var(--service); }
+    .pill.sink { background: var(--sink); }
+    .pill.vulnerable { background: var(--vulnerable); }
+    .pill.public { box-shadow: 0 0 0 2px var(--public); }
+    .pill.missing { background: #9ca3af; }
+    .arrow { color: var(--muted); font-size: 12px; }
+
+    /* Graph area */
+    .canvas-wrap { flex: 1; position: relative; margin: 16px 16px 16px 0; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    #graph { position: absolute; inset: 0; }
+    .overlay { position: absolute; z-index: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
+    #banner { top: 12px; left: 12px; display: none; align-items: center; gap: 12px; }
+    #banner.visible { display: flex; }
+    #banner button { border: 1px solid var(--border); background: var(--bg); border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; }
+    #banner button:hover { border-color: var(--accent); }
+    #empty { top: 50%; left: 50%; transform: translate(-50%, -50%); color: var(--muted); display: none; text-align: center; }
+    #empty.visible { display: block; }
+    .legend { bottom: 12px; left: 12px; display: flex; gap: 14px; font-size: 12px; color: var(--muted); }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Service Graph Explorer</h1>
+    <span class="subtitle">Train Ticket microservices</span>
+    <div class="stats">
+      <span class="stat"><b id="stat-routes">–</b> routes</span>
+      <span class="stat"><b id="stat-nodes">–</b> nodes</span>
+      <span class="stat"><b id="stat-edges">–</b> edges</span>
+    </div>
+  </header>
+
+  <main>
+    <aside>
+      <section class="card">
+        <h2>Filters</h2>
+        <div id="filters"></div>
+        <p class="filters-note">A route must match every selected filter.</p>
+        <p id="error"></p>
+      </section>
+
+      <section class="card" id="details"></section>
+
+      <section class="card routes-card">
+        <h2 id="summary">Routes</h2>
+        <p class="hint">Click a route to see it on its own.</p>
+        <ul id="routes"></ul>
+      </section>
+    </aside>
+
+    <div class="canvas-wrap">
+      <div id="graph"></div>
+      <div id="banner" class="overlay">
+        <span id="banner-text"></span>
+        <button id="back">← Full graph</button>
+      </div>
+      <div id="empty" class="overlay">No routes match all the selected filters.</div>
+      <div class="legend overlay">
+        <span><span class="dot" style="background:var(--service)"></span>service</span>
+        <span><span class="dot" style="background:var(--sink)"></span>sink</span>
+        <span><span class="dot" style="background:var(--vulnerable)"></span>vulnerable</span>
+        <span><span class="dot" style="box-shadow:0 0 0 2px var(--public)"></span>public</span>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const filtersDiv = document.getElementById("filters");
+    const errorText = document.getElementById("error");
+    const details = document.getElementById("details");
+    const summary = document.getElementById("summary");
+    const routesList = document.getElementById("routes");
+    const banner = document.getElementById("banner");
+    const bannerText = document.getElementById("banner-text");
+    const empty = document.getElementById("empty");
+
+    // Friendly text for the filters we know. A new server filter still shows up, just without a description.
+    const FILTER_DESCRIPTIONS = {
+      publicStart: "Starts at a public service",
+      sinkEnd: "Ends at a sink (rds / sqs)",
+      vulnerable: "Passes through a vulnerable node",
+    };
+    const SINK_KINDS = ["rds", "sqs", "sql"];
+
+    let nodesByName = new Map(); // node name -> full node from the API, for pills and details
+    let focused = false; // true while one route is shown on its own
+
+    // The graph canvas. Styles pick nodes by their data, e.g. node[?vulnerable].
+    const cy = cytoscape({
+      container: document.getElementById("graph"),
+      style: [
+        { selector: "node", style: {
+            "label": "data(id)", "font-size": 10, "color": "#374151",
+            "text-valign": "bottom", "text-margin-y": 4,
+            "width": 18, "height": 18, "background-color": "#9ca3af" } },
+        { selector: "node[?service]", style: { "background-color": "#5b7fd6" } },
+        { selector: "node[?sink]", style: { "background-color": "#8e5bd6", "shape": "barrel", "width": 24, "height": 24 } },
+        { selector: "node[?vulnerable]", style: { "background-color": "#d64545" } },
+        { selector: "node[?publicExposed]", style: { "border-width": 3, "border-color": "#2e9e5b" } },
+        { selector: "node[?missing]", style: { "border-width": 2, "border-style": "dashed", "border-color": "#555" } },
+        { selector: "node:selected", style: { "overlay-color": "#4f46e5", "overlay-opacity": 0.15, "overlay-padding": 6 } },
+        { selector: "edge", style: {
+            "width": 1.2, "line-color": "#cbd0d8", "curve-style": "bezier",
+            "target-arrow-shape": "triangle", "target-arrow-color": "#cbd0d8", "arrow-scale": 0.8 } },
+        { selector: ".hidden", style: { "display": "none" } },
+        { selector: "edge.highlight", style: { "width": 3, "line-color": "#f0a020", "target-arrow-color": "#f0a020" } },
+      ],
+    });
+
+    // Builds one toggle per filter the server offers, then loads the routes.
+    async function loadFilters() {
+      const response = await fetch("/filters");
+      const data = await response.json();
+      for (const name of data.filters) {
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.value = name;
+        box.addEventListener("change", loadRoutes);
+
+        const nameText = document.createElement("div");
+        nameText.className = "name";
+        nameText.textContent = name;
+        const descText = document.createElement("div");
+        descText.className = "desc";
+        descText.textContent = FILTER_DESCRIPTIONS[name] ?? "";
+
+        const textBox = document.createElement("div");
+        textBox.append(nameText, descText);
+        const label = document.createElement("label");
+        label.className = "filter";
+        label.append(box, textBox);
+        filtersDiv.append(label);
+      }
+      loadRoutes();
+    }
+
+    // Asks the server for the routes that match the checked filters, then draws them.
+    async function loadRoutes() {
+      const checked = [...filtersDiv.querySelectorAll("input:checked")].map((box) => box.value);
+      const response = await fetch("/routes?filters=" + encodeURIComponent(checked.join(",")));
+      const data = await response.json();
+      if (!response.ok) {
+        errorText.textContent = data.error;
+        return;
+      }
+      errorText.textContent = "";
+      nodesByName = new Map(data.nodes.map((node) => [node.name, node]));
+
+      document.getElementById("stat-routes").textContent = data.routes.length;
+      document.getElementById("stat-nodes").textContent = data.nodes.length;
+      document.getElementById("stat-edges").textContent = data.edges.length;
+      empty.classList.toggle("visible", data.routes.length === 0);
+
+      details.replaceChildren();
+      drawGraph(data);
+      listRoutes(data.routes);
+    }
+
+    // Converts the API's { nodes, edges } into Cytoscape elements and lays them out.
+    function drawGraph(data) {
+      cy.elements().remove();
+      focused = false; // new data always starts as the full graph
+      banner.classList.remove("visible");
+      cy.add(data.nodes.map((node) => ({ data: { id: node.name, ...nodeFlags(node) } })));
+      cy.add(data.edges.map((edge) => ({
+        data: { id: edge.from + "->" + edge.to, source: edge.from, target: edge.to },
+      })));
+      runFullLayout();
+    }
+
+    // The yes/no facts about a node that decide its color, used by the graph and the route pills.
+    function nodeFlags(node) {
+      return {
+        service: node.kind === "service",
+        sink: SINK_KINDS.includes(node.kind),
+        publicExposed: node.publicExposed === true,
+        vulnerable: (node.vulnerabilities?.length ?? 0) > 0,
+        missing: node.missing === true,
+      };
+    }
+
+    function runFullLayout() {
+      cy.layout({ name: "breadthfirst", directed: true, spacingFactor: 1.1, padding: 30 }).run();
+    }
+
+    // Shows each route as a row of colored pills: service → service → sink.
+    function listRoutes(routes) {
+      summary.textContent = `Routes (${routes.length})`;
+      routesList.replaceChildren();
+      routes.forEach((route, index) => {
+        const item = document.createElement("li");
+        route.forEach((name, i) => {
+          if (i > 0) {
+            const arrow = document.createElement("span");
+            arrow.className = "arrow";
+            arrow.textContent = "→";
+            item.append(arrow);
+          }
+          item.append(makePill(name));
+        });
+        item.addEventListener("click", () => highlightRoute(route, item, index + 1, routes.length));
+        routesList.append(item);
+      });
+    }
+
+    function makePill(name) {
+      const pill = document.createElement("span");
+      pill.textContent = name; // textContent, not innerHTML: names are shown as text, never run as HTML
+      pill.className = "pill";
+      const flags = nodeFlags(nodesByName.get(name));
+      for (const flag of ["sink", "vulnerable", "public", "missing"]) {
+        if (flags[flag === "public" ? "publicExposed" : flag]) pill.classList.add(flag);
+      }
+      return pill;
+    }
+
+    // Hides everything except one route, and draws that route as a straight line, left to right.
+    function highlightRoute(route, item, number, total) {
+      routesList.querySelectorAll(".selected").forEach((li) => li.classList.remove("selected"));
+      item.classList.add("selected");
+
+      // Collect the route's nodes and the edges between them.
+      let routeElements = cy.collection();
+      route.forEach((name, i) => {
+        routeElements = routeElements.union(cy.getElementById(name));
+        if (i > 0) {
+          routeElements = routeElements.union(cy.getElementById(route[i - 1] + "->" + name));
+        }
+      });
+
+      cy.elements().addClass("hidden").removeClass("highlight");
+      routeElements.removeClass("hidden");
+      routeElements.edges().addClass("highlight");
+
+      // "preset" layout: we choose each position ourselves; step i of the route goes to x = i * 200.
+      routeElements.layout({
+        name: "preset",
+        positions: (node) => ({ x: route.indexOf(node.id()) * 200, y: 0 }),
+        fit: true,
+        padding: 80,
+      }).run();
+
+      bannerText.textContent = `Route ${number} of ${total}`;
+      banner.classList.add("visible");
+      focused = true;
+    }
+
+    // Goes back from one route to the full graph.
+    function clearHighlight() {
+      if (!focused) return;
+      cy.elements().removeClass("hidden highlight");
+      routesList.querySelectorAll(".selected").forEach((li) => li.classList.remove("selected"));
+      banner.classList.remove("visible");
+      runFullLayout();
+      focused = false;
+    }
+
+    // Shows the details of one node in the side panel (kind, language, public, vulnerabilities).
+    function showDetails(name) {
+      const node = nodesByName.get(name);
+      const title = document.createElement("h2");
+      title.textContent = node.name;
+
+      const list = document.createElement("dl");
+      const rows = [
+        ["Kind", node.kind],
+        ["Language", node.language],
+        ["Public", node.publicExposed === true ? "yes" : "no"],
+        ["Path", node.path],
+      ];
+      for (const [key, value] of rows) {
+        if (value === undefined) continue;
+        const dt = document.createElement("dt");
+        dt.textContent = key;
+        const dd = document.createElement("dd");
+        dd.textContent = value;
+        list.append(dt, dd);
+      }
+      if (node.missing) {
+        const dt = document.createElement("dt");
+        dt.textContent = "Note";
+        const dd = document.createElement("dd");
+        dd.textContent = "Not in the input file (placeholder)";
+        list.append(dt, dd);
+      }
+      details.replaceChildren(title, list);
+
+      for (const v of node.vulnerabilities ?? []) {
+        const box = document.createElement("div");
+        box.className = "vuln";
+        const severity = document.createElement("div");
+        severity.className = "severity";
+        severity.textContent = v.severity;
+        const message = document.createElement("div");
+        message.textContent = v.message;
+        box.append(severity, message);
+        details.append(box);
+      }
+    }
+
+    document.getElementById("back").addEventListener("click", clearHighlight);
+
+    // Click a node: show its details. Click the empty canvas: back to the full graph.
+    cy.on("tap", "node", (event) => showDetails(event.target.id()));
+    cy.on("tap", (event) => {
+      if (event.target === cy) clearHighlight();
+    });
+
+    loadFilters();
+  </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+# Installed packages: recreated with "npm install" from package-lock.json
+node_modules/
+
+# Compiled output, if the project is ever built with tsc
+dist/
