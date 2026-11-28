@@ -51,11 +51,15 @@ Response:
 
 `nodes` and `edges` are the graph to draw (each one appears once). `routes` lists the matching routes as ordered node names.
 
-An unknown filter returns `400`:
+Spaces and empty entries are ignored (`?filters=sinkEnd, vulnerable,` works). An unknown filter returns `400`:
 
 ```json
 { "error": "Unknown filters: bla", "available": ["publicStart", "sinkEnd", "vulnerable"] }
 ```
+
+### `GET /graph`
+
+Returns the whole graph as `{ nodes, edges }`, including nodes that are on no route (for example `gateway-service`, which has no edges).
 
 ### `GET /filters`
 
@@ -80,7 +84,7 @@ The first four steps run once, when the server starts. Each request only filters
 ## Decisions and assumptions
 
 - **Route:** any simple path (no repeated nodes) with at least one edge, including sub-paths.
-- **Sink:** kind `rds` or `sqs` (`sql` is accepted too). Placeholder nodes have kind `unknown`, so they are never sinks.
+- **Sink:** kind `rds` or `sqs`. The task says "rds/sql", but the data has no `sql` kind and does have an `sqs` queue, so I read it as rds/sqs (`sql` is still accepted). Placeholder nodes have kind `unknown`, so they are never sinks.
 - **Filters are combined with AND.** OR would be a small change, since each filter is a `(nodes) => boolean` function: use `some` instead of `every`.
 - **Adding a filter** is one new entry in the registry in `filters.ts`. It then works in `/routes`, `/filters` and the visual page without other changes.
 - **Invalid input** (not an object, a node without a name or kind, duplicate names) stops the server at startup with a clear error.
