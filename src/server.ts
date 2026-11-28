@@ -1,6 +1,6 @@
 import express from "express";
 import path from "node:path";
-import { applyFilters, filters, unknownFilters } from "./filters";
+import { applyFilters, filters, parseFilterNames, unknownFilters } from "./filters";
 import { buildGraph } from "./graph";
 import { loadGraphFile } from "./loader";
 import { toGraphResponse } from "./response";
@@ -30,7 +30,7 @@ app.get("/routes", (req, res) => {
     res.status(400).json({ error: "Pass filters once, comma-separated: ?filters=a,b" });
     return;
   }
-  const names = param ? param.split(",") : [];
+  const names = parseFilterNames(param ?? "");
 
   const unknown = unknownFilters(names);
   if (unknown.length > 0) {

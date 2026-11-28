@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { applyFilters } from "./filters";
+import { applyFilters, parseFilterNames } from "./filters";
 import { buildGraph, Graph } from "./graph";
 import { findAllRoutes, Route } from "./routes";
 import { RawNode } from "./types";
@@ -62,6 +62,12 @@ describe("filters", () => {
 
   test("an unknown filter throws", () => {
     assert.throws(() => applyFilters(routes, graph, ["sinkEnd", "nope"]), /Unknown filters: nope/);
+  });
+
+  test("filter names ignore spaces and empty entries", () => {
+    assert.deepEqual(parseFilterNames("publicStart, sinkEnd"), ["publicStart", "sinkEnd"]);
+    assert.deepEqual(parseFilterNames("sinkEnd,"), ["sinkEnd"]);
+    assert.deepEqual(parseFilterNames(""), []);
   });
 });
 

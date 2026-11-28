@@ -14,6 +14,15 @@ export const filters: Record<string, RouteFilter> = {
   vulnerable: (nodes) => nodes.some((n) => (n.vulnerabilities?.length ?? 0) > 0),
 };
 
+// Turns "publicStart, sinkEnd," into ["publicStart", "sinkEnd"]:
+// spaces around names and empty entries are ignored. Misspelled names are kept, so they still get a 400.
+export function parseFilterNames(text: string): string[] {
+  return text
+    .split(",")
+    .map((name) => name.trim())
+    .filter((name) => name !== "");
+}
+
 // Returns the names that are not in the registry (empty array if all are known).
 export function unknownFilters(names: string[]): string[] {
   // hasOwn (not filters[name]) so names like "toString" are not found on the object prototype
