@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import path from "node:path";
 import { describe, test } from "node:test";
-import { applyFilters, parseFilterNames } from "./filters";
-import { buildGraph, Graph } from "./graph";
+import { applyFilters, filters, parseFilterNames } from "./filters";
+import { buildGraph, Graph, reachableFrom } from "./graph";
+import { loadGraphFile } from "./loader";
+import { findMatchingRoutes } from "./query";
 import { toFullGraphResponse } from "./response";
 import { findAllRoutes, Route } from "./routes";
 import { RawNode } from "./types";
@@ -69,6 +72,40 @@ describe("filters", () => {
     assert.deepEqual(parseFilterNames("publicStart, sinkEnd"), ["publicStart", "sinkEnd"]);
     assert.deepEqual(parseFilterNames("sinkEnd,"), ["sinkEnd"]);
     assert.deepEqual(parseFilterNames(""), []);
+  });
+});
+
+describe("query engine (BFS pruning)", () => {
+  // Every combination of the registered filters: [], [publicStart], ..., [all three].
+  const filterNames = Object.keys(filters);
+  const combinations = filterNames.reduce<string[][]>(
+    (combos, name) => [...combos, ...combos.map((combo) => [...combo, name])],
+    [[]],
+  );
+
+  test("reachableFrom goes forward or backward", () => {
+    const graph = makeGraph(
+      [{ name: "a", kind: "service" }, { name: "b", kind: "service" }, { name: "c", kind: "service" }],
+      [["a", "b"], ["b", "c"]],
+    );
+    assert.deepEqual([...reachableFrom(["b"], graph.adjacency)].sort(), ["b", "c"]);
+    assert.deepEqual([...reachableFrom(["b"], graph.reverse)].sort(), ["a", "b"]);
+  });
+
+  test("returns exactly the same routes as filtering all routes, on the real data file", (t) => {
+    t.mock.method(console, "warn", () => {}); // the file's missing node prints a warning
+    const graph = buildGraph(validateGraph(loadGraphFile(path.join(__dirname, "..", "data", "train-ticket.json"))));
+    const allRoutes = findAllRoutes(graph);
+
+    for (const combo of combinations) {
+      // deepEqual on the arrays as they are: same routes AND same order
+      assert.deepEqual(findMatchingRoutes(graph, combo), applyFilters(allRoutes, graph, combo), combo.join("+"));
+    }
+  });
+
+  test("an unknown filter throws", () => {
+    const graph = makeGraph([{ name: "a", kind: "service" }], []);
+    assert.throws(() => findMatchingRoutes(graph, ["nope"]), /Unknown filters: nope/);
   });
 });
 

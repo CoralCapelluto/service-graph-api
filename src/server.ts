@@ -1,10 +1,10 @@
 import express from "express";
 import path from "node:path";
-import { applyFilters, filters, parseFilterNames, unknownFilters } from "./filters";
+import { filters, parseFilterNames, unknownFilters } from "./filters";
 import { buildGraph } from "./graph";
 import { loadGraphFile } from "./loader";
+import { findMatchingRoutes } from "./query";
 import { toFullGraphResponse, toGraphResponse } from "./response";
-import { findAllRoutes } from "./routes";
 import { validateGraph } from "./validate";
 
 // Paths are built from this file's folder (src/), not from the folder the server is started in.
@@ -14,8 +14,8 @@ const PUBLIC_DIR = path.join(PROJECT_ROOT, "public");
 const PORT = Number(process.env.PORT ?? 3000);
 
 // Runs once, when the server starts. If the file is broken, the server does not start.
+// Only the graph is built here; routes are searched per request (see query.ts).
 const graph = buildGraph(validateGraph(loadGraphFile(DATA_FILE)));
-const allRoutes = findAllRoutes(graph);
 
 const app = express();
 
@@ -41,7 +41,7 @@ app.get("/routes", (req, res) => {
     return;
   }
 
-  const matched = applyFilters(allRoutes, graph, names);
+  const matched = findMatchingRoutes(graph, names);
   res.json(toGraphResponse(matched, graph));
 });
 
@@ -56,6 +56,6 @@ app.get("/filters", (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`Loaded ${graph.nodes.size} nodes and ${allRoutes.length} routes`);
+  console.log(`Loaded ${graph.nodes.size} nodes and ${graph.edges.length} edges`);
   console.log(`Server listening on http://localhost:${PORT}`);
 });
