@@ -1,4 +1,5 @@
 import express from "express";
+import path from "node:path";
 import { applyFilters, filters, unknownFilters } from "./filters";
 import { buildGraph } from "./graph";
 import { loadGraphFile } from "./loader";
@@ -6,7 +7,10 @@ import { toGraphResponse } from "./response";
 import { findAllRoutes } from "./routes";
 import { validateGraph } from "./validate";
 
-const DATA_FILE = "data/train-ticket.json";
+// Paths are built from this file's folder (src/), not from the folder the server is started in.
+const PROJECT_ROOT = path.join(__dirname, "..");
+const DATA_FILE = path.join(PROJECT_ROOT, "data", "train-ticket.json");
+const PUBLIC_DIR = path.join(PROJECT_ROOT, "public");
 const PORT = Number(process.env.PORT ?? 3000);
 
 // Runs once, when the server starts. If the file is broken, the server does not start.
@@ -15,8 +19,7 @@ const allRoutes = findAllRoutes(graph);
 
 const app = express();
 
-// Serves the files in the "public" folder (the visual demo page at "/").
-app.use(express.static("public"));
+app.use(express.static(PUBLIC_DIR)); // the visual page, at "/"
 
 // GET /routes?filters=publicStart,sinkEnd
 // Returns the routes that pass all the named filters. No filters returns every route.
