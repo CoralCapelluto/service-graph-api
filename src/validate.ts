@@ -1,3 +1,4 @@
+import { edgeKey } from "./graph";
 import { GraphData } from "./loader";
 import { Edge, RawNode } from "./types";
 
@@ -28,8 +29,7 @@ export function validateGraph(data: GraphData): GraphData {
   const edgeKeys = new Set<string>();
 
   for (const edge of data.edges) {
-    // JSON.stringify of the pair is a safe key: it can't mix up names that contain "->" or similar
-    const key = JSON.stringify([edge.from, edge.to]);
+    const key = edgeKey(edge.from, edge.to);
     if (edgeKeys.has(key)) {
       console.warn(`Duplicate edge ${edge.from} -> ${edge.to}; keeping one copy`);
       continue;

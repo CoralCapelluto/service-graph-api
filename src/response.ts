@@ -1,4 +1,4 @@
-import { Graph } from "./graph";
+import { edgeKey, Graph } from "./graph";
 import { Route } from "./routes";
 import { Edge, RawNode } from "./types";
 
@@ -18,7 +18,7 @@ export function toFullGraphResponse(graph: Graph): { nodes: RawNode[]; edges: Ed
 // Turns a list of routes into a graph structure that is easy to render.
 export function toGraphResponse(routes: Route[], graph: Graph): GraphResponse {
   const nodeNames = new Set<string>();
-  const edgeKeys = new Set<string>(); // "from->to" strings, to skip duplicate edges
+  const edgeKeys = new Set<string>();
   const edges: Edge[] = [];
 
   for (const route of routes) {
@@ -30,7 +30,7 @@ export function toGraphResponse(routes: Route[], graph: Graph): GraphResponse {
     for (let i = 1; i < route.length; i++) {
       const from = route[i - 1];
       const to = route[i];
-      const key = `${from}->${to}`;
+      const key = edgeKey(from, to);
       if (!edgeKeys.has(key)) {
         edgeKeys.add(key);
         edges.push({ from, to });

@@ -7,6 +7,12 @@ export interface Graph {
   edges: Edge[];
 }
 
+// One string per edge, for finding duplicates with a Set (a Set compares objects by reference).
+// JSON.stringify keeps the two names apart, even if a name contains "->".
+export function edgeKey(from: string, to: string): string {
+  return JSON.stringify([from, to]);
+}
+
 // Builds lookup maps from validated graph data.
 // Assumes validateGraph() already ran, so every edge endpoint is a known node.
 export function buildGraph(data: GraphData): Graph {

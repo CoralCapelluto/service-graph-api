@@ -1,4 +1,4 @@
-// Types that describe the input JSON file as it is on disk.
+// Types for the graph data: nodes as they appear in the input file, and single edges.
 
 export interface Vulnerability {
   file: string;
@@ -18,17 +18,7 @@ export interface RawNode {
   missing?: boolean; // set by validation on placeholder nodes, never in the file
 }
 
-export interface RawEdge {
-  from: string;
-  to: string | string[]; // the file mixes both forms
-}
-
-export interface RawGraphFile {
-  nodes: RawNode[];
-  edges: RawEdge[];
-}
-
-// A single directed edge, after normalization.
+// A single directed edge. In the file "to" can also be an array; loader.ts splits those.
 export interface Edge {
   from: string;
   to: string;

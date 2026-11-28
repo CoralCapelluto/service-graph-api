@@ -21,7 +21,7 @@ const app = express();
 
 app.use(express.static(PUBLIC_DIR)); // the visual page, at "/"
 
-// GET /routes?filters=publicStart,sinkEnd
+// Example: /routes?filters=publicStart,sinkEnd
 // Returns the routes that pass all the named filters. No filters returns every route.
 // Bad input gets a 400 with a short JSON message (never internal details).
 app.get("/routes", (req, res) => {
@@ -45,14 +45,12 @@ app.get("/routes", (req, res) => {
   res.json(toGraphResponse(matched, graph));
 });
 
-// GET /graph
 // The whole graph: every node (also ones with no edges) and every edge.
 app.get("/graph", (req, res) => {
   res.json(toFullGraphResponse(graph));
 });
 
-// GET /filters
-// Lists the filter names that /routes accepts.
+// Lets a client (like the visual page) discover the filters instead of hard-coding them.
 app.get("/filters", (req, res) => {
   res.json({ filters: Object.keys(filters) });
 });
