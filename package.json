@@ -4,6 +4,7 @@
   "description": "",
   "scripts": {
     "start": "tsx src/server.ts",
+    "test": "tsx --test \"src/**/*.test.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [],
