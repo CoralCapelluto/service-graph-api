@@ -6,7 +6,7 @@ Written in TypeScript with Node.js and Express.
 
 ## Running it
 
-Requires Node.js 20 or newer.
+Requires Node.js 22 or newer.
 
 ```bash
 npm install
