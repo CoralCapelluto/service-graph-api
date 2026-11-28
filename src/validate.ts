@@ -1,9 +1,11 @@
 import { GraphData } from "./loader";
-import { RawNode } from "./types";
+import { Edge, RawNode } from "./types";
 
 // Checks the loaded graph and returns a clean copy of it.
 // - Broken nodes (no name/kind, duplicate names) stop the load with an error.
 // - Edges that point to an unknown node get a placeholder node, plus a warning.
+// - An edge listed more than once is kept once, plus a warning
+//   (otherwise every route through it would be returned twice).
 export function validateGraph(data: GraphData): GraphData {
   const nodes: RawNode[] = [];
   const names = new Set<string>();
@@ -22,7 +24,19 @@ export function validateGraph(data: GraphData): GraphData {
     nodes.push(node);
   }
 
+  const edges: Edge[] = [];
+  const edgeKeys = new Set<string>();
+
   for (const edge of data.edges) {
+    // JSON.stringify of the pair is a safe key: it can't mix up names that contain "->" or similar
+    const key = JSON.stringify([edge.from, edge.to]);
+    if (edgeKeys.has(key)) {
+      console.warn(`Duplicate edge ${edge.from} -> ${edge.to}; keeping one copy`);
+      continue;
+    }
+    edgeKeys.add(key);
+    edges.push(edge);
+
     for (const name of [edge.from, edge.to]) {
       if (!names.has(name)) {
         console.warn(
@@ -34,5 +48,5 @@ export function validateGraph(data: GraphData): GraphData {
     }
   }
 
-  return { nodes, edges: data.edges };
+  return { nodes, edges };
 }
