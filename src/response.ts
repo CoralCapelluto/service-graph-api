@@ -10,6 +10,11 @@ export interface GraphResponse {
   routes: Route[]; // each route as a list of node names, in order
 }
 
+// The whole graph, including nodes that are on no route (services with no edges, like gateway-service).
+export function toFullGraphResponse(graph: Graph): { nodes: RawNode[]; edges: Edge[] } {
+  return { nodes: [...graph.nodes.values()], edges: graph.edges };
+}
+
 // Turns a list of routes into a graph structure that is easy to render.
 export function toGraphResponse(routes: Route[], graph: Graph): GraphResponse {
   const nodeNames = new Set<string>();

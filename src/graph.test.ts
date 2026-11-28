@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { applyFilters, parseFilterNames } from "./filters";
 import { buildGraph, Graph } from "./graph";
+import { toFullGraphResponse } from "./response";
 import { findAllRoutes, Route } from "./routes";
 import { RawNode } from "./types";
 import { validateGraph } from "./validate";
@@ -68,6 +69,18 @@ describe("filters", () => {
     assert.deepEqual(parseFilterNames("publicStart, sinkEnd"), ["publicStart", "sinkEnd"]);
     assert.deepEqual(parseFilterNames("sinkEnd,"), ["sinkEnd"]);
     assert.deepEqual(parseFilterNames(""), []);
+  });
+});
+
+describe("full graph", () => {
+  test("includes nodes that are on no route", () => {
+    const graph = makeGraph(
+      [{ name: "a", kind: "service" }, { name: "b", kind: "service" }, { name: "alone", kind: "service" }],
+      [["a", "b"]],
+    );
+    const full = toFullGraphResponse(graph);
+    assert.deepEqual(full.nodes.map((node) => node.name), ["a", "b", "alone"]);
+    assert.deepEqual(full.edges, [{ from: "a", to: "b" }]);
   });
 });
 

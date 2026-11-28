@@ -3,7 +3,7 @@ import path from "node:path";
 import { applyFilters, filters, parseFilterNames, unknownFilters } from "./filters";
 import { buildGraph } from "./graph";
 import { loadGraphFile } from "./loader";
-import { toGraphResponse } from "./response";
+import { toFullGraphResponse, toGraphResponse } from "./response";
 import { findAllRoutes } from "./routes";
 import { validateGraph } from "./validate";
 
@@ -43,6 +43,12 @@ app.get("/routes", (req, res) => {
 
   const matched = applyFilters(allRoutes, graph, names);
   res.json(toGraphResponse(matched, graph));
+});
+
+// GET /graph
+// The whole graph: every node (also ones with no edges) and every edge.
+app.get("/graph", (req, res) => {
+  res.json(toFullGraphResponse(graph));
 });
 
 // GET /filters
