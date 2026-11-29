@@ -90,6 +90,7 @@ The first four steps run once, when the server starts. Each request only filters
 - **Invalid input** (not an object, a node without a name or kind, duplicate names) stops the server at startup with a clear error.
   An edge to an unknown node (`assurance-service` is referenced but not defined) gets a placeholder node and a warning, instead of failing or dropping the edge. A duplicate edge is kept once.
 - **Compute all routes, then filter.** Fine for this graph (440 routes). For a large graph the number of paths can grow exponentially, so I would apply the filters during the search instead.
+- **Scaling (optional branch).** `main` is the submission. The [`bfs-pruning`](https://github.com/CoralCapelluto/service-graph-api/tree/bfs-pruning) branch ([diff](https://github.com/CoralCapelluto/service-graph-api/compare/main...bfs-pruning)) searches per request instead: two BFS passes find the nodes that can be on a matching route, and the DFS runs only inside them. Filters can declare optional start/end hints, so adding a filter is still one entry. Same API, and a test checks that it returns exactly the same routes as the simple approach for every filter combination.
 - **Response has `routes` as well as `nodes`/`edges`**, because edges from different routes can join into a path that isn't a real match.
 
 ## Note on the provided data
