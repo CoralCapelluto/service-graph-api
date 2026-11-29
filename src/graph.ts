@@ -40,8 +40,10 @@ export function buildGraph(data: GraphData): Graph {
 export function reachableFrom(starts: string[], neighbors: Map<string, string[]>): Set<string> {
   const seen = new Set<string>(starts);
   const queue = [...starts];
-  while (queue.length > 0) {
-    const current = queue.shift()!;
+  // Read the queue with an index instead of queue.shift(): shift() moves every remaining item
+  // (O(n) each time), which would make the search quadratic. The index keeps it linear.
+  for (let i = 0; i < queue.length; i++) {
+    const current = queue[i];
     for (const next of neighbors.get(current)!) {
       if (!seen.has(next)) {
         seen.add(next);
